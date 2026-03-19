@@ -8,7 +8,7 @@ const getPublicUsers = async () => {
   return users.map((u) => ({
     id: u.id,
     name: formatter.formatName(u.name),
-    roleName: rolesMap[u.id] || 'Unknown'
+    roleName: rolesMap[u.id] || 'Unknown',
   }));
 };
 
@@ -22,11 +22,11 @@ const getUserFormatted = async (id) => {
   return {
     id: user.id,
     name: formatter.formatName(user.name),
-    roleName: rolesMap[user.id] || user.role || 'Unknown'
+    roleName: rolesMap[user.id] || user.role || 'Unknown',
   };
 };
 
 module.exports = {
   getPublicUsers,
-  getUserFormatted
+  getUserFormatted,
 };

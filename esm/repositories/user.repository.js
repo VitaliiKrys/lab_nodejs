@@ -9,7 +9,7 @@ const backupPath = path.join(__dirname, '../data/backup.json');
 
 const users = [
   { id: 1, name: 'Charlie', role: 'admin' },
-  { id: 2, name: 'Diana', role: 'user' }
+  { id: 2, name: 'Diana', role: 'user' },
 ];
 
 let backupData = [];

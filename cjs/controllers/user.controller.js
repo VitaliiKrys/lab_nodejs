@@ -24,5 +24,5 @@ const getUserById = async (request, reply) => {
 
 module.exports = {
   getUsers,
-  getUserById
+  getUserById,
 };
