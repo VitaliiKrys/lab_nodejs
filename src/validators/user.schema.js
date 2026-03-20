@@ -1,4 +1,5 @@
-import Ajv from 'ajv';
+const Ajv = require('ajv');
+
 const ajv = new Ajv();
 
 const userSchema = {
@@ -8,6 +9,9 @@ const userSchema = {
     age: { type: 'integer' },
   },
   required: ['name', 'age'],
+  additionalProperties: false,
 };
 
-export const validateUser = ajv.compile(userSchema);
+const validateUser = ajv.compile(userSchema);
+
+module.exports = { validateUser };

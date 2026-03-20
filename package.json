@@ -1,13 +1,7 @@
 {
   "name": "modules-challenge-root",
-  "type": "module",
   "version": "1.0.0",
   "private": true,
-  "imports": {
-    "#controllers/*": "./src/controllers/*.js",
-    "#validators/*": "./src/validators/*.js",
-    "#routes/*": "./src/routes/*.js"
-  },
   "description": "Цей репозиторій містить два повністю незалежних Fastify-сервери. Деяка функціональність спрощена, нас цікавить робота з модулями. Один побудований на CommonJS (CJS), інший - на ECMAScript Modules (ESM).",
   "main": "index.js",
   "scripts": {

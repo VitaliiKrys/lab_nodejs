@@ -1,7 +1,13 @@
-import { validateUser } from '#validators/user.schema';
+const { validateUser } = require('../validators/user.schema');
 
-export function createUser(req, res) {
-  const valid = validateUser(req.body);
-  if (!valid) return res.status(400).send({ errors: validateUser.errors });
-  res.send({ message: 'User is valid!' });
+function createUser(request, reply) {
+  const valid = validateUser(request.body);
+
+  if (!valid) {
+    return reply.status(400).send({ errors: validateUser.errors });
+  }
+
+  reply.send({ message: 'User is valid!' });
 }
+
+module.exports = { createUser };

@@ -1,5 +1,7 @@
-import { createUser } from '#controllers/user.controller';
+const { createUser } = require('../controllers/user.controller');
 
-export default function userRoutes(app) {
+function userRoutes(app) {
   app.post('/user', createUser);
 }
+
+module.exports = userRoutes;
