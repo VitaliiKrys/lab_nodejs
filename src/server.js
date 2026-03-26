@@ -1,28 +1,135 @@
 import fastify from 'fastify';
+import sensible from '@fastify/sensible';
+import envPlugin from '@fastify/env';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+
 import userRoutes from '#routes/user.routes';
+import { envSchema } from '#schemas/env.schema';
+import { replyErrors } from '#constants/messages';
 
-const app = fastify();
+// CREATE APP
+const app = fastify({
+  logger: {
+    level: 'info',
+    transport: {
+      target: 'pino-pretty',
+      options: {
+        translateTime: 'HH:MM:ss',
+        ignore: 'pid,hostname',
+      },
+    },
+  },
+});
 
-app.addHook('onResponse', (request, reply, done) => {
-  const method = request.method;
-  const url = request.url;
-  const status = reply.statusCode;
-  const agent = request.headers['user-agent'] || 'Unknown';
-  const ip = request.ip || request.socket.remoteAddress || 'Unknown';
+// ENV (creates app.config)
+await app.register(envPlugin, {
+  schema: envSchema,
+  dotenv: true,
+});
 
-  console.log(
-    `[INFO] ${method} ${url} | Status: ${status} | Agent: ${agent} | IP: ${ip}`,
-  );
+// NOW config exists
+const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
+
+// CORS
+await app.register(cors, {
+  origin:
+    NODE_ENV === 'development' ? true : ['https://your-production-domain.com'],
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+});
+
+// HELMET
+await app.register(helmet, {
+  global: true,
+});
+
+// SENSIBLE
+await app.register(sensible);
+
+// AUTH HOOK
+function authHook(req, reply, done) {
+  const apiKey = req.headers['x-api-key'];
+
+  if (!apiKey || apiKey !== ADMIN_API_KEY) {
+    return reply.unauthorized(replyErrors.UNAUTHORIZED);
+  }
+
+  done();
+}
+
+// LOGGING HOOK
+app.addHook('onResponse', (req, reply, done) => {
+  app.log.info({
+    method: req.method,
+    url: req.url,
+    statusCode: reply.statusCode,
+    userAgent: req.headers['user-agent'] || 'unknown',
+    ip: req.ip,
+  });
 
   done();
 });
 
-userRoutes(app);
+// ROUTES
+app.register(userRoutes);
 
-app.listen({ port: 3000 }, (err) => {
-  if (err) {
-    console.error(err);
+// HEALTH
+app.get('/health', async () => {
+  return { status: 'ok' };
+});
+
+// PROTECTED HEALTH
+app.get('/health/details', { onRequest: authHook }, async () => {
+  return {
+    pid: process.pid,
+    nodeVersion: process.version,
+    platform: process.platform,
+    uptime: process.uptime(),
+    memoryUsage: process.memoryUsage(),
+  };
+});
+
+// ERROR HANDLER
+app.setErrorHandler((err, req, reply) => {
+  app.log.error({
+    method: req.method,
+    url: req.url,
+    message: err.message,
+    stack: err.stack,
+  });
+
+  if (err.statusCode === 400) {
+    return reply.badRequest(err.message);
+  }
+
+  if (err.statusCode === 404) {
+    return reply.notFound(err.message);
+  }
+
+  return reply.internalServerError(replyErrors.INTERNAL_ERROR);
+});
+
+// GRACEFUL SHUTDOWN
+async function gracefulShutdown(signal) {
+  app.log.info(`${signal} received. shutting down...`);
+  await app.close();
+  process.exit(0);
+}
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('uncaughtException', (err) => app.log.error(err));
+process.on('unhandledRejection', (err) => app.log.error(err));
+
+// START SERVER
+const start = async () => {
+  try {
+    await app.listen({ port: PORT || 3000 });
+    app.log.info(`Server running on port ${PORT || 3000}`);
+  } catch (err) {
+    app.log.error(err);
     process.exit(1);
   }
-  console.log('Server running on port 3000');
-});
+};
+
+start();

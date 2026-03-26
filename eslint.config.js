@@ -1,14 +1,24 @@
 export default [
   {
-    files: ['/*.js'],
+    files: ['**/*.js'],
     ignores: ['node_modules/'],
+
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
     },
+
     rules: {
       'no-unused-vars': 'warn',
       'no-console': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[object.name="process"][property.name="env"]',
+          message: 'Use @fastify/env instead of process.env',
+        },
+      ],
     },
   },
 ];
