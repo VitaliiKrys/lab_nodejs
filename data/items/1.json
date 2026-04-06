@@ -1,0 +1,6 @@
+{
+  "id": 1,
+  "name": "Ivan",
+  "grades": [5, 4, 5],
+  "course": 2
+}

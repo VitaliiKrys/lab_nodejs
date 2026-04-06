@@ -1,12 +1,20 @@
+import fastifyStatic from '@fastify/static';
 import fastify from 'fastify';
 import sensible from '@fastify/sensible';
 import envPlugin from '@fastify/env';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
+import crypto from 'crypto';
+import fs from 'fs/promises';
+import path from 'path';
 
-import userRoutes from '#routes/user.routes';
-import { envSchema } from '#schemas/env.schema';
-import { replyErrors } from '#constants/messages';
+import itemRoutes from './routes/item.routes.js';
+
+import { envSchema } from './schemas/env.schema.js';
+import { replyErrors } from './constants/messages.js';
+import { createBackup } from './utils/backup.utils.js';
+import { itemModel } from './models/item.model.js';
 
 // CREATE APP
 const app = fastify({
@@ -22,14 +30,49 @@ const app = fastify({
   },
 });
 
-// ENV (creates app.config)
+// MULTIPART
+await app.register(multipart);
+
+// STATIC FILES (UPLOADS)
+await app.register(fastifyStatic, {
+  root: path.join(process.cwd(), 'uploads'),
+  prefix: '/',
+});
+
+// CHECK MIGRATION
+async function checkMigration(app) {
+  const VERSION_FILE = 'data/version.json';
+
+  const currentHash = crypto
+    .createHash('md5')
+    .update(JSON.stringify(itemModel))
+    .digest('hex');
+
+  let savedHash = null;
+
+  try {
+    const data = await fs.readFile(VERSION_FILE, 'utf-8');
+    savedHash = JSON.parse(data).hash;
+  } catch {}
+
+  if (savedHash !== currentHash) {
+    app.log.warn(
+      'Data schema changed. Run "npm run migrate" to update existing files.',
+    );
+  }
+}
+
+// ENV
 await app.register(envPlugin, {
   schema: envSchema,
   dotenv: true,
 });
 
-// NOW config exists
 const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
+
+// BACKUP + MIGRATION
+await createBackup();
+await checkMigration(app);
 
 // CORS
 await app.register(cors, {
@@ -39,9 +82,7 @@ await app.register(cors, {
 });
 
 // HELMET
-await app.register(helmet, {
-  global: true,
-});
+await app.register(helmet, { global: true });
 
 // SENSIBLE
 await app.register(sensible);
@@ -57,7 +98,7 @@ function authHook(req, reply, done) {
   done();
 }
 
-// LOGGING HOOK
+// LOGGING
 app.addHook('onResponse', (req, reply, done) => {
   app.log.info({
     method: req.method,
@@ -71,7 +112,7 @@ app.addHook('onResponse', (req, reply, done) => {
 });
 
 // ROUTES
-app.register(userRoutes);
+app.register(itemRoutes);
 
 // HEALTH
 app.get('/health', async () => {
