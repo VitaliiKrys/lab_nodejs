@@ -1,0 +1,9 @@
+{
+  "courses": [
+    {
+      "id": 1,
+      "name": "Computer Science",
+      "credits": 240
+    }
+  ]
+}

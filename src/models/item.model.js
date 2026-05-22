@@ -6,4 +6,5 @@ export const itemModel = {
   grades: [],
   email: '',
   image: null,
+  avatar: null,
 };

@@ -7,6 +7,7 @@ import {
   importUsers,
   exportUsersCSV,
   uploadImage,
+  getItemDetails,
 } from '#controllers/item.controller';
 
 import {
@@ -17,7 +18,7 @@ import {
 } from '#schemas/item.schema';
 
 export default function itemRoutes(app) {
-  // CRUD
+
   app.get('/items', { schema: getUsersSchema }, getUsers);
 
   app.get('/items/:id', getUserById);
@@ -28,11 +29,11 @@ export default function itemRoutes(app) {
 
   app.delete('/items/:id', { schema: deleteUserSchema }, deleteUser);
 
-  // IMPORT / EXPORT
   app.get('/items/export', exportUsersCSV);
 
   app.post('/items/import', importUsers);
 
-  // IMAGE UPLOAD
   app.post('/items/:id/image', uploadImage);
+
+  app.get('/items/:id/details', getItemDetails);
 }

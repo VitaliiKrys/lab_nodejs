@@ -12,13 +12,11 @@ import { stringify } from 'csv-stringify/sync';
 import fs from 'fs/promises';
 import path from 'path';
 
-// helper
 export function buildFileUrl(req, filePath) {
   if (!filePath) return null;
   return `${req.protocol}://${req.headers.host}${filePath}`;
 }
 
-// GET BY ID
 export async function getUserById(req, reply) {
   const { id } = req.params;
 
@@ -28,43 +26,40 @@ export async function getUserById(req, reply) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
   }
 
-  return reply.send({
+  return reply.code(200).send({
     ...item,
     image: buildFileUrl(req, item.image),
   });
 }
 
-// GET ALL
 export async function getUsers(req, reply) {
   const data = await findAll();
 
-  return reply.send(
+  return reply.code(200).send(
     data.map((item) => ({
       ...item,
       image: buildFileUrl(req, item.image),
-    }))
+    })),
   );
 }
 
-// CREATE
 export async function createUser(req, reply) {
   const result = await create(req.body);
   return reply.code(201).send(result);
 }
 
-// UPDATE
 export async function updateUser(req, reply) {
   const { id } = req.params;
 
-  try {
-    const result = await update(id, req.body);
-    return reply.send(result);
-  } catch (err) {
+  const result = await update(id, req.body);
+
+  if (!result) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
   }
+
+  return reply.code(200).send(result);
 }
 
-// DELETE
 export async function deleteUser(req, reply) {
   const { id } = req.params;
 
@@ -74,10 +69,9 @@ export async function deleteUser(req, reply) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
   }
 
-  return reply.send({ success: true });
+  return reply.code(204).send(); 
 }
 
-// EXPORT CSV
 export async function exportUsersCSV(req, reply) {
   const data = await findAll();
 
@@ -99,7 +93,6 @@ export async function exportUsersCSV(req, reply) {
   return reply.send(csv);
 }
 
-// IMPORT CSV + JSON
 export async function importUsers(req, reply) {
   try {
     const file = await req.file();
@@ -114,41 +107,25 @@ export async function importUsers(req, reply) {
 
     let data = [];
 
-    // JSON
     if (filename.endsWith('.json')) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        return reply.code(400).send({ message: 'Invalid JSON file' });
-      }
-    }
+      data = JSON.parse(text);
+    } else if (filename.endsWith('.csv')) {
+      const { parse } = await import('csv-parse/sync');
 
-    // CSV
-    else if (filename.endsWith('.csv')) {
-      try {
-        const { parse } = await import('csv-parse/sync');
-
-        data = parse(text, {
-          columns: true,
-          skip_empty_lines: true,
-        });
-      } catch {
-        return reply.code(400).send({ message: 'Invalid CSV file' });
-      }
-    }
-
-    else {
+      data = parse(text, {
+        columns: true,
+        skip_empty_lines: true,
+      });
+    } else {
       return reply.code(400).send({ message: 'Unsupported format' });
     }
 
     let imported = 0;
     let rejected = 0;
-    const errors = [];
 
     for (const item of data) {
       if (!item.name || !item.age || !item.course || !item.email) {
         rejected++;
-        errors.push({ reason: 'Invalid structure' });
         continue;
       }
 
@@ -162,17 +139,12 @@ export async function importUsers(req, reply) {
         });
 
         imported++;
-      } catch (err) {
+      } catch {
         rejected++;
-        errors.push({ reason: 'DB error', error: err.message });
       }
     }
 
-    return reply.send({
-      imported,
-      rejected,
-      errors,
-    });
+    return reply.code(200).send({ imported, rejected });
   } catch (err) {
     return reply.code(500).send({
       message: 'Import failed',
@@ -181,7 +153,6 @@ export async function importUsers(req, reply) {
   }
 }
 
-// UPLOAD IMAGE
 export async function uploadImage(req, reply) {
   const { id } = req.params;
 
@@ -224,8 +195,24 @@ export async function uploadImage(req, reply) {
     image: relativePath,
   });
 
-  return reply.send({
+  return reply.code(200).send({
     ...updated,
     image: buildFileUrl(req, relativePath),
+  });
+}
+
+export async function getItemDetails(req, reply) {
+  const { id } = req.params;
+
+  const item = await findById(id);
+
+  if (!item) {
+    return reply.code(404).send({ message: replyErrors.NOT_FOUND });
+  }
+
+  return reply.code(200).send({
+    ...item,
+    external: null,
+    source: 'local-only',
   });
 }

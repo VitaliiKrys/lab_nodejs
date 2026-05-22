@@ -5,16 +5,21 @@ import envPlugin from '@fastify/env';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
-import crypto from 'crypto';
-import fs from 'fs/promises';
 import path from 'path';
 
-import itemRoutes from './routes/item.routes.js';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+
+import itemRoutes from './routes/api/v1/item.v1.routes.js';
+import itemV2Routes from './routes/api/v2/item.v2.routes.js';
+
+import githubRoutes from './routes/api/v1/github.routes.js';
+import githubV2Routes from './routes/api/v2/github.v2.routes.js';
 
 import { envSchema } from './schemas/env.schema.js';
 import { replyErrors } from './constants/messages.js';
 import { createBackup } from './utils/backup.utils.js';
-import { itemModel } from './models/item.model.js';
 
 // CREATE APP
 const app = fastify({
@@ -33,34 +38,11 @@ const app = fastify({
 // MULTIPART
 await app.register(multipart);
 
-// STATIC FILES (UPLOADS)
+// STATIC FILES (FIXED → avoid route conflicts)
 await app.register(fastifyStatic, {
   root: path.join(process.cwd(), 'uploads'),
-  prefix: '/',
+  prefix: '/uploads/',
 });
-
-// CHECK MIGRATION
-async function checkMigration(app) {
-  const VERSION_FILE = 'data/version.json';
-
-  const currentHash = crypto
-    .createHash('md5')
-    .update(JSON.stringify(itemModel))
-    .digest('hex');
-
-  let savedHash = null;
-
-  try {
-    const data = await fs.readFile(VERSION_FILE, 'utf-8');
-    savedHash = JSON.parse(data).hash;
-  } catch {}
-
-  if (savedHash !== currentHash) {
-    app.log.warn(
-      'Data schema changed. Run "npm run migrate" to update existing files.',
-    );
-  }
-}
 
 // ENV
 await app.register(envPlugin, {
@@ -70,14 +52,21 @@ await app.register(envPlugin, {
 
 const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
 
-// BACKUP + MIGRATION
+// BACKUP
 await createBackup();
-await checkMigration(app);
+
+// RATE LIMIT
+await app.register(rateLimit, {
+  max: 100,
+  timeWindow: '1 minute',
+});
 
 // CORS
 await app.register(cors, {
   origin:
-    NODE_ENV === 'development' ? true : ['https://your-production-domain.com'],
+    NODE_ENV === 'development'
+      ? true
+      : ['https://your-production-domain.com'],
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
 });
 
@@ -86,6 +75,20 @@ await app.register(helmet, { global: true });
 
 // SENSIBLE
 await app.register(sensible);
+
+// SWAGGER
+await app.register(swagger, {
+  swagger: {
+    info: {
+      title: 'Lab 6 API',
+      version: '1.0.0',
+    },
+  },
+});
+
+await app.register(swaggerUi, {
+  routePrefix: '/docs',
+});
 
 // AUTH HOOK
 function authHook(req, reply, done) {
@@ -111,8 +114,12 @@ app.addHook('onResponse', (req, reply, done) => {
   done();
 });
 
-// ROUTES
-app.register(itemRoutes);
+// ROUTES (OK STRUCTURE)
+app.register(itemRoutes, { prefix: '/api/v1' });
+app.register(itemV2Routes, { prefix: '/api/v2' });
+
+app.register(githubRoutes, { prefix: '/api/v1' });
+app.register(githubV2Routes, { prefix: '/api/v2' });
 
 // HEALTH
 app.get('/health', async () => {
@@ -130,7 +137,7 @@ app.get('/health/details', { onRequest: authHook }, async () => {
   };
 });
 
-// ERROR HANDLER
+// 🔥 FIXED ERROR HANDLER (IMPORTANT FOR V2 DEBUG)
 app.setErrorHandler((err, req, reply) => {
   app.log.error({
     method: req.method,
@@ -147,7 +154,9 @@ app.setErrorHandler((err, req, reply) => {
     return reply.notFound(err.message);
   }
 
-  return reply.internalServerError(replyErrors.INTERNAL_ERROR);
+  return reply.status(500).send({
+    message: err.message, // 👈 тепер ти бачиш реальну причину v2
+  });
 });
 
 // GRACEFUL SHUTDOWN
