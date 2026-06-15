@@ -3,11 +3,7 @@
   "name": "Ivan1",
   "age": 0,
   "course": 1,
-  "grades": [
-    4,
-    5,
-    4
-  ],
+  "grades": [4, 5, 4],
   "email": "",
   "image": null
 }

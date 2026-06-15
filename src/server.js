@@ -5,6 +5,7 @@ import envPlugin from '@fastify/env';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
+import websocket from '@fastify/websocket';
 import path from 'path';
 
 import rateLimit from '@fastify/rate-limit';
@@ -16,6 +17,8 @@ import itemV2Routes from './routes/api/v2/item.v2.routes.js';
 
 import githubRoutes from './routes/api/v1/github.routes.js';
 import githubV2Routes from './routes/api/v2/github.v2.routes.js';
+
+import wsRoutes from './routes/ws.routes.js';
 
 import { envSchema } from './schemas/env.schema.js';
 import { replyErrors } from './constants/messages.js';
@@ -35,10 +38,13 @@ const app = fastify({
   },
 });
 
+// WEBSOCKET
+await app.register(websocket);
+
 // MULTIPART
 await app.register(multipart);
 
-// STATIC FILES (FIXED → avoid route conflicts)
+// STATIC FILES
 await app.register(fastifyStatic, {
   root: path.join(process.cwd(), 'uploads'),
   prefix: '/uploads/',
@@ -71,7 +77,9 @@ await app.register(cors, {
 });
 
 // HELMET
-await app.register(helmet, { global: true });
+await app.register(helmet, {
+  global: true,
+});
 
 // SENSIBLE
 await app.register(sensible);
@@ -80,7 +88,7 @@ await app.register(sensible);
 await app.register(swagger, {
   swagger: {
     info: {
-      title: 'Lab 6 API',
+      title: 'Lab 7 API',
       version: '1.0.0',
     },
   },
@@ -114,30 +122,51 @@ app.addHook('onResponse', (req, reply, done) => {
   done();
 });
 
-// ROUTES (OK STRUCTURE)
-app.register(itemRoutes, { prefix: '/api/v1' });
-app.register(itemV2Routes, { prefix: '/api/v2' });
+// ROUTES
+app.register(itemRoutes, {
+  prefix: '/api/v1',
+});
 
-app.register(githubRoutes, { prefix: '/api/v1' });
-app.register(githubV2Routes, { prefix: '/api/v2' });
+app.register(itemV2Routes, {
+  prefix: '/api/v2',
+});
+
+app.register(githubRoutes, {
+  prefix: '/api/v1',
+});
+
+app.register(githubV2Routes, {
+  prefix: '/api/v2',
+});
+
+// WEBSOCKET ROUTES
+await app.register(wsRoutes);
 
 // HEALTH
 app.get('/health', async () => {
-  return { status: 'ok' };
-});
-
-// PROTECTED HEALTH
-app.get('/health/details', { onRequest: authHook }, async () => {
   return {
-    pid: process.pid,
-    nodeVersion: process.version,
-    platform: process.platform,
-    uptime: process.uptime(),
-    memoryUsage: process.memoryUsage(),
+    status: 'ok',
   };
 });
 
-// 🔥 FIXED ERROR HANDLER (IMPORTANT FOR V2 DEBUG)
+// PROTECTED HEALTH
+app.get(
+  '/health/details',
+  {
+    onRequest: authHook,
+  },
+  async () => {
+    return {
+      pid: process.pid,
+      nodeVersion: process.version,
+      platform: process.platform,
+      uptime: process.uptime(),
+      memoryUsage: process.memoryUsage(),
+    };
+  },
+);
+
+// ERROR HANDLER
 app.setErrorHandler((err, req, reply) => {
   app.log.error({
     method: req.method,
@@ -155,27 +184,45 @@ app.setErrorHandler((err, req, reply) => {
   }
 
   return reply.status(500).send({
-    message: err.message, // 👈 тепер ти бачиш реальну причину v2
+    message: err.message,
   });
 });
 
 // GRACEFUL SHUTDOWN
 async function gracefulShutdown(signal) {
   app.log.info(`${signal} received. shutting down...`);
+
   await app.close();
+
   process.exit(0);
 }
 
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('uncaughtException', (err) => app.log.error(err));
-process.on('unhandledRejection', (err) => app.log.error(err));
+process.on('SIGINT', () =>
+  gracefulShutdown('SIGINT'),
+);
+
+process.on('SIGTERM', () =>
+  gracefulShutdown('SIGTERM'),
+);
+
+process.on('uncaughtException', (err) =>
+  app.log.error(err),
+);
+
+process.on('unhandledRejection', (err) =>
+  app.log.error(err),
+);
 
 // START SERVER
 const start = async () => {
   try {
-    await app.listen({ port: PORT || 3000 });
-    app.log.info(`Server running on port ${PORT || 3000}`);
+    await app.listen({
+      port: PORT || 3000,
+    });
+
+    app.log.info(
+      `Server running on port ${PORT || 3000}`,
+    );
   } catch (err) {
     app.log.error(err);
     process.exit(1);
