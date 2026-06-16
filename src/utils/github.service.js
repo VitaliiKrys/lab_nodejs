@@ -42,7 +42,7 @@ export async function getContributors(repo) {
   if (!repo) return [];
 
   const data = await fetchWithRetry(
-    `${GITHUB}/repos/${repo}/contributors?per_page=100`
+    `${GITHUB}/repos/${repo}/contributors?per_page=100`,
   );
 
   if (!Array.isArray(data)) return [];
@@ -54,14 +54,12 @@ export async function getUserRepos(username) {
   if (!username) return [];
 
   const data = await fetchWithRetry(
-    `${GITHUB}/users/${username}/repos?per_page=100`
+    `${GITHUB}/users/${username}/repos?per_page=100`,
   );
 
   if (!Array.isArray(data)) return [];
 
-  return data
-    .map((r) => r.full_name)
-    .filter(Boolean);
+  return data.map((r) => r.full_name).filter(Boolean);
 }
 
 export function countShared(arr1 = [], arr2 = []) {

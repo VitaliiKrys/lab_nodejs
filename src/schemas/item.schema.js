@@ -14,7 +14,7 @@ export const createUserSchema = {
     201: {
       type: 'object',
       properties: {
-        id: { type: 'integer' },
+        id: { type: 'string' },
         name: { type: 'string' },
         age: { type: 'integer' },
         course: { type: 'integer' },
@@ -38,7 +38,7 @@ export const getUsersSchema = {
       items: {
         type: 'object',
         properties: {
-          id: { type: 'integer' },
+          id: { type: 'string' },
           name: { type: 'string' },
           age: { type: 'integer' },
           course: { type: 'integer' },
@@ -54,7 +54,7 @@ export const updateUserSchema = {
     type: 'object',
     required: ['id'],
     properties: {
-      id: { type: 'integer' },
+      id: { type: 'string' },
     },
   },
 
@@ -72,7 +72,7 @@ export const updateUserSchema = {
     200: {
       type: 'object',
       properties: {
-        id: { type: 'integer' },
+        id: { type: 'string' },
         name: { type: 'string' },
         age: { type: 'integer' },
         course: { type: 'integer' },
@@ -87,7 +87,7 @@ export const deleteUserSchema = {
     type: 'object',
     required: ['id'],
     properties: {
-      id: { type: 'integer' },
+      id: { type: 'string' },
     },
   },
 
@@ -95,7 +95,7 @@ export const deleteUserSchema = {
     200: {
       type: 'object',
       properties: {
-        id: { type: 'integer' },
+        id: { type: 'string' },
         name: { type: 'string' },
         email: { type: 'string' },
       },

@@ -6,6 +6,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
+import mongoPlugin from './db/mongo.js';
 import path from 'path';
 
 import rateLimit from '@fastify/rate-limit';
@@ -56,10 +57,12 @@ await app.register(envPlugin, {
   dotenv: true,
 });
 
+await app.register(mongoPlugin);
+
 const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
 
 // BACKUP
-await createBackup();
+// await createBackup();
 
 // RATE LIMIT
 await app.register(rateLimit, {
@@ -70,9 +73,7 @@ await app.register(rateLimit, {
 // CORS
 await app.register(cors, {
   origin:
-    NODE_ENV === 'development'
-      ? true
-      : ['https://your-production-domain.com'],
+    NODE_ENV === 'development' ? true : ['https://your-production-domain.com'],
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
 });
 
@@ -197,21 +198,13 @@ async function gracefulShutdown(signal) {
   process.exit(0);
 }
 
-process.on('SIGINT', () =>
-  gracefulShutdown('SIGINT'),
-);
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-process.on('SIGTERM', () =>
-  gracefulShutdown('SIGTERM'),
-);
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
-process.on('uncaughtException', (err) =>
-  app.log.error(err),
-);
+process.on('uncaughtException', (err) => app.log.error(err));
 
-process.on('unhandledRejection', (err) =>
-  app.log.error(err),
-);
+process.on('unhandledRejection', (err) => app.log.error(err));
 
 // START SERVER
 const start = async () => {
@@ -220,9 +213,7 @@ const start = async () => {
       port: PORT || 3000,
     });
 
-    app.log.info(
-      `Server running on port ${PORT || 3000}`,
-    );
+    app.log.info(`Server running on port ${PORT || 3000}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);

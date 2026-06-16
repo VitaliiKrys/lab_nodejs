@@ -17,14 +17,9 @@ export async function downloadBackup(req, reply) {
     });
   }
 
-  reply.header(
-    'Content-Disposition',
-    `attachment; filename="${timestamp}.gz"`,
-  );
+  reply.header('Content-Disposition', `attachment; filename="${timestamp}.gz"`);
 
   reply.type('application/gzip');
 
-  return reply.send(
-    fs.createReadStream(filePath),
-  );
+  return reply.send(fs.createReadStream(filePath));
 }

@@ -35,16 +35,11 @@ export async function streamItems(req, reply) {
     objectMode: true,
 
     transform(chunk, enc, callback) {
-      callback(
-        null,
-        JSON.stringify(chunk) + '\n',
-      );
+      callback(null, JSON.stringify(chunk) + '\n');
     },
   });
 
-  return reply.send(
-    source.pipe(ndjsonTransform),
-  );
+  return reply.send(source.pipe(ndjsonTransform));
 }
 
 export async function getUserById(req, reply) {
@@ -114,10 +109,7 @@ export async function exportUsersCSV(req, reply) {
 
   const data = await findAll();
 
-  reply.header(
-    'Content-Disposition',
-    'attachment; filename="items.csv"',
-  );
+  reply.header('Content-Disposition', 'attachment; filename="items.csv"');
 
   reply.header('Content-Type', 'text/csv');
 
@@ -133,21 +125,12 @@ export async function exportUsersCSV(req, reply) {
   if (useTransform) {
     const transform = new AvgGradeTransform();
 
-    await pipeline(
-      source,
-      transform,
-      stringifier,
-      reply.raw,
-    );
+    await pipeline(source, transform, stringifier, reply.raw);
 
     return;
   }
 
-  await pipeline(
-    source,
-    stringifier,
-    reply.raw,
-  );
+  await pipeline(source, stringifier, reply.raw);
 }
 
 export async function importUsers(req, reply) {
@@ -183,12 +166,7 @@ export async function importUsers(req, reply) {
     let rejected = 0;
 
     for (const item of data) {
-      if (
-        !item.name ||
-        !item.age ||
-        !item.course ||
-        !item.email
-      ) {
+      if (!item.name || !item.age || !item.course || !item.email) {
         rejected++;
         continue;
       }
@@ -239,10 +217,7 @@ export async function uploadImage(req, reply) {
     });
   }
 
-  const allowed = [
-    'image/jpeg',
-    'image/png',
-  ];
+  const allowed = ['image/jpeg', 'image/png'];
 
   if (!allowed.includes(file.mimetype)) {
     return reply.code(400).send({
@@ -258,33 +233,19 @@ export async function uploadImage(req, reply) {
     });
   }
 
-  const dir = path.join(
-    process.cwd(),
-    'uploads',
-    id,
-  );
+  const dir = path.join(process.cwd(), 'uploads', id);
 
   await fs.mkdir(dir, {
     recursive: true,
   });
 
-  const fileName =
-    file.mimetype === 'image/png'
-      ? 'image.png'
-      : 'image.jpg';
+  const fileName = file.mimetype === 'image/png' ? 'image.png' : 'image.jpg';
 
-  const filePath = path.join(
-    dir,
-    fileName,
-  );
+  const filePath = path.join(dir, fileName);
 
-  await fs.writeFile(
-    filePath,
-    buffer,
-  );
+  await fs.writeFile(filePath, buffer);
 
-  const relativePath =
-    `/uploads/${id}/${fileName}`;
+  const relativePath = `/uploads/${id}/${fileName}`;
 
   const updated = await update(id, {
     ...item,
@@ -293,10 +254,7 @@ export async function uploadImage(req, reply) {
 
   return reply.code(200).send({
     ...updated,
-    image: buildFileUrl(
-      req,
-      relativePath,
-    ),
+    image: buildFileUrl(req, relativePath),
   });
 }
 

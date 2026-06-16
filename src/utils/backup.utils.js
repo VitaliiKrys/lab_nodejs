@@ -23,7 +23,7 @@ export async function createBackup() {
   for (const file of files) {
     const content = await fs.promises.readFile(
       path.join(ITEMS_DIR, file),
-      'utf-8'
+      'utf-8',
     );
     allData.push(JSON.parse(content));
   }
@@ -34,7 +34,7 @@ export async function createBackup() {
   await pipeline(
     createReadStream(combinedPath),
     createGzip(),
-    createWriteStream(outputFile)
+    createWriteStream(outputFile),
   );
 
   await fs.promises.unlink(combinedPath);
