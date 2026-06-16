@@ -21,4 +21,11 @@ export default [
       ],
     },
   },
+
+  {
+    files: ['src/scripts/seed.js'],
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
 ];

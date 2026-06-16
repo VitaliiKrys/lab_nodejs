@@ -6,6 +6,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
+import mysqlPlugin from './db/mysql.js';
 import path from 'path';
 
 import rateLimit from '@fastify/rate-limit';
@@ -22,7 +23,7 @@ import wsRoutes from './routes/ws.routes.js';
 
 import { envSchema } from './schemas/env.schema.js';
 import { replyErrors } from './constants/messages.js';
-import { createBackup } from './utils/backup.utils.js';
+import { runMigration } from './db/migrate.js';
 
 // CREATE APP
 const app = fastify({
@@ -38,19 +39,7 @@ const app = fastify({
   },
 });
 
-// WEBSOCKET
-await app.register(websocket);
-
-// MULTIPART
-await app.register(multipart);
-
-// STATIC FILES
-await app.register(fastifyStatic, {
-  root: path.join(process.cwd(), 'uploads'),
-  prefix: '/uploads/',
-});
-
-// ENV
+// 1. ENV 
 await app.register(envPlugin, {
   schema: envSchema,
   dotenv: true,
@@ -58,8 +47,21 @@ await app.register(envPlugin, {
 
 const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
 
-// BACKUP
-await createBackup();
+// 2. MYSQL 
+await app.register(mysqlPlugin);
+
+// 3. MIGRATION 
+await runMigration(app);
+
+// 4. CORE PLUGINS
+await app.register(websocket);
+await app.register(multipart);
+
+// STATIC FILES
+await app.register(fastifyStatic, {
+  root: path.join(process.cwd(), 'uploads'),
+  prefix: '/uploads/',
+});
 
 // RATE LIMIT
 await app.register(rateLimit, {
@@ -123,38 +125,24 @@ app.addHook('onResponse', (req, reply, done) => {
 });
 
 // ROUTES
-app.register(itemRoutes, {
-  prefix: '/api/v1',
-});
+app.register(itemRoutes, { prefix: '/api/v1' });
+app.register(itemV2Routes, { prefix: '/api/v2' });
 
-app.register(itemV2Routes, {
-  prefix: '/api/v2',
-});
-
-app.register(githubRoutes, {
-  prefix: '/api/v1',
-});
-
-app.register(githubV2Routes, {
-  prefix: '/api/v2',
-});
+app.register(githubRoutes, { prefix: '/api/v1' });
+app.register(githubV2Routes, { prefix: '/api/v2' });
 
 // WEBSOCKET ROUTES
 await app.register(wsRoutes);
 
 // HEALTH
 app.get('/health', async () => {
-  return {
-    status: 'ok',
-  };
+  return { status: 'ok' };
 });
 
 // PROTECTED HEALTH
 app.get(
   '/health/details',
-  {
-    onRequest: authHook,
-  },
+  { onRequest: authHook },
   async () => {
     return {
       pid: process.pid,
@@ -163,7 +151,7 @@ app.get(
       uptime: process.uptime(),
       memoryUsage: process.memoryUsage(),
     };
-  },
+  }
 );
 
 // ERROR HANDLER
@@ -193,25 +181,13 @@ async function gracefulShutdown(signal) {
   app.log.info(`${signal} received. shutting down...`);
 
   await app.close();
-
   process.exit(0);
 }
 
-process.on('SIGINT', () =>
-  gracefulShutdown('SIGINT'),
-);
-
-process.on('SIGTERM', () =>
-  gracefulShutdown('SIGTERM'),
-);
-
-process.on('uncaughtException', (err) =>
-  app.log.error(err),
-);
-
-process.on('unhandledRejection', (err) =>
-  app.log.error(err),
-);
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('uncaughtException', (err) => app.log.error(err));
+process.on('unhandledRejection', (err) => app.log.error(err));
 
 // START SERVER
 const start = async () => {
@@ -220,9 +196,7 @@ const start = async () => {
       port: PORT || 3000,
     });
 
-    app.log.info(
-      `Server running on port ${PORT || 3000}`,
-    );
+    app.log.info(`Server running on port ${PORT || 3000}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);

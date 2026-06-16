@@ -19,13 +19,15 @@ import { AvgGradeTransform } from '../transforms/avgGrade.transform.js';
 import fs from 'fs/promises';
 import path from 'path';
 
+// utils
 export function buildFileUrl(req, filePath) {
   if (!filePath) return null;
   return `${req.protocol}://${req.headers.host}${filePath}`;
 }
 
+// STREAM (OK)
 export async function streamItems(req, reply) {
-  const items = await findAll();
+  const items = await findAll(req.server);
 
   reply.type('application/x-ndjson');
 
@@ -33,24 +35,19 @@ export async function streamItems(req, reply) {
 
   const ndjsonTransform = new Transform({
     objectMode: true,
-
     transform(chunk, enc, callback) {
-      callback(
-        null,
-        JSON.stringify(chunk) + '\n',
-      );
+      callback(null, JSON.stringify(chunk) + '\n');
     },
   });
 
-  return reply.send(
-    source.pipe(ndjsonTransform),
-  );
+  return reply.send(source.pipe(ndjsonTransform));
 }
 
+// GET BY ID
 export async function getUserById(req, reply) {
   const { id } = req.params;
 
-  const item = await findById(id);
+  const item = await findById(req.server, id);
 
   if (!item) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
@@ -62,8 +59,9 @@ export async function getUserById(req, reply) {
   });
 }
 
+// GET ALL
 export async function getUsers(req, reply) {
-  const data = await findAll();
+  const data = await findAll(req.server);
 
   return reply.code(200).send(
     data.map((item) => ({
@@ -73,18 +71,20 @@ export async function getUsers(req, reply) {
   );
 }
 
+// CREATE
 export async function createUser(req, reply) {
-  const result = await create(req.body);
+  const result = await create(req.server, req.body);
 
   itemEvents.emit('created', result);
 
   return reply.code(201).send(result);
 }
 
+// UPDATE
 export async function updateUser(req, reply) {
   const { id } = req.params;
 
-  const result = await update(id, req.body);
+  const result = await update(req.server, id, req.body);
 
   if (!result) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
@@ -95,10 +95,11 @@ export async function updateUser(req, reply) {
   return reply.code(200).send(result);
 }
 
+// DELETE
 export async function deleteUser(req, reply) {
   const { id } = req.params;
 
-  const ok = await remove(id);
+  const ok = await remove(req.server, id);
 
   if (!ok) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
@@ -109,16 +110,13 @@ export async function deleteUser(req, reply) {
   return reply.code(204).send();
 }
 
+// EXPORT CSV
 export async function exportUsersCSV(req, reply) {
   const useTransform = req.query.transform === 'true';
 
-  const data = await findAll();
+  const data = await findAll(req.server);
 
-  reply.header(
-    'Content-Disposition',
-    'attachment; filename="items.csv"',
-  );
-
+  reply.header('Content-Disposition', 'attachment; filename="items.csv"');
   reply.header('Content-Type', 'text/csv');
 
   const source = Readable.from(data);
@@ -132,24 +130,14 @@ export async function exportUsersCSV(req, reply) {
 
   if (useTransform) {
     const transform = new AvgGradeTransform();
-
-    await pipeline(
-      source,
-      transform,
-      stringifier,
-      reply.raw,
-    );
-
+    await pipeline(source, transform, stringifier, reply.raw);
     return;
   }
 
-  await pipeline(
-    source,
-    stringifier,
-    reply.raw,
-  );
+  await pipeline(source, stringifier, reply.raw);
 }
 
+// IMPORT USERS
 export async function importUsers(req, reply) {
   try {
     const file = await req.file();
@@ -183,18 +171,13 @@ export async function importUsers(req, reply) {
     let rejected = 0;
 
     for (const item of data) {
-      if (
-        !item.name ||
-        !item.age ||
-        !item.course ||
-        !item.email
-      ) {
+      if (!item.name || !item.age || !item.course || !item.email) {
         rejected++;
         continue;
       }
 
       try {
-        await create({
+        await create(req.server, {
           name: item.name,
           age: Number(item.age),
           course: Number(item.course),
@@ -220,10 +203,11 @@ export async function importUsers(req, reply) {
   }
 }
 
+// UPLOAD IMAGE
 export async function uploadImage(req, reply) {
   const { id } = req.params;
 
-  const item = await findById(id);
+  const item = await findById(req.server, id);
 
   if (!item) {
     return reply.code(404).send({
@@ -239,10 +223,7 @@ export async function uploadImage(req, reply) {
     });
   }
 
-  const allowed = [
-    'image/jpeg',
-    'image/png',
-  ];
+  const allowed = ['image/jpeg', 'image/png'];
 
   if (!allowed.includes(file.mimetype)) {
     return reply.code(400).send({
@@ -258,52 +239,35 @@ export async function uploadImage(req, reply) {
     });
   }
 
-  const dir = path.join(
-    process.cwd(),
-    'uploads',
-    id,
-  );
+  const dir = path.join(process.cwd(), 'uploads', id);
 
-  await fs.mkdir(dir, {
-    recursive: true,
-  });
+  await fs.mkdir(dir, { recursive: true });
 
   const fileName =
-    file.mimetype === 'image/png'
-      ? 'image.png'
-      : 'image.jpg';
+    file.mimetype === 'image/png' ? 'image.png' : 'image.jpg';
 
-  const filePath = path.join(
-    dir,
-    fileName,
-  );
+  const filePath = path.join(dir, fileName);
 
-  await fs.writeFile(
-    filePath,
-    buffer,
-  );
+  await fs.writeFile(filePath, buffer);
 
-  const relativePath =
-    `/uploads/${id}/${fileName}`;
+  const relativePath = `/uploads/${id}/${fileName}`;
 
-  const updated = await update(id, {
+  const updated = await update(req.server, id, {
     ...item,
     image: relativePath,
   });
 
   return reply.code(200).send({
     ...updated,
-    image: buildFileUrl(
-      req,
-      relativePath,
-    ),
+    image: buildFileUrl(req, relativePath),
   });
 }
 
+// DETAILS
 export async function getItemDetails(req, reply) {
   const { id } = req.params;
 
-  const item = await findById(id);
+  const item = await findById(req.server, id);
 
   if (!item) {
     return reply.code(404).send({

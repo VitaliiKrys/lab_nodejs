@@ -1,31 +1,87 @@
-import fs from 'fs/promises';
-import path from 'path';
+import mysql from 'mysql2/promise';
+import dotenv from 'dotenv';
 
-const DIR = path.join('data', 'items');
+dotenv.config();
+
+const force = process.argv.includes('--force');
 
 const users = [
-  { id: 1, name: 'Ivan', grades: [5, 4, 5], course: 2 },
-  { id: 2, name: 'Maria', grades: [4, 5, 4], course: 1 },
-  { id: 3, name: 'Petro', grades: [3, 4, 3], course: 2 },
-  { id: 4, name: 'Olena', grades: [5, 5, 5], course: 3 },
-  { id: 5, name: 'Andriy', grades: [4, 3, 4], course: 1 },
+  {
+    name: 'Ivan',
+    age: 20,
+    course: 2,
+    email: 'ivan@test.com',
+    grades: JSON.stringify([5, 4, 5]),
+  },
+  {
+    name: 'Maria',
+    age: 19,
+    course: 1,
+    email: 'maria@test.com',
+    grades: JSON.stringify([4, 5, 4]),
+  },
+  {
+    name: 'Petro',
+    age: 21,
+    course: 2,
+    email: 'petro@test.com',
+    grades: JSON.stringify([3, 4, 3]),
+  },
+  {
+    name: 'Olena',
+    age: 22,
+    course: 3,
+    email: 'olena@test.com',
+    grades: JSON.stringify([5, 5, 5]),
+  },
+  {
+    name: 'Andriy',
+    age: 18,
+    course: 1,
+    email: 'andriy@test.com',
+    grades: JSON.stringify([4, 3, 4]),
+  },
 ];
 
 async function seed() {
+  const db = await mysql.createConnection({
+    host: process.env.MYSQL_HOST,
+    port: process.env.MYSQL_PORT,
+    user: process.env.MYSQL_USER,
+    password: process.env.MYSQL_PASSWORD,
+    database: process.env.MYSQL_DB,
+  });
+
   try {
-    await fs.mkdir(DIR, { recursive: true });
+    if (force) {
+      await db.query('DELETE FROM items');
+      console.log('Table cleared');
+    }
+
+    const [rows] = await db.query('SELECT COUNT(*) AS count FROM items');
+
+    if (rows[0].count > 0 && !force) {
+      console.log('Database is not empty. Seed skipped.');
+      await db.end();
+      return;
+    }
 
     for (const user of users) {
-      const filePath = path.join(DIR, `${user.id}.json`);
-
-      await fs.writeFile(filePath, JSON.stringify(user, null, 2));
-
-      console.log(`Created: ${filePath}`);
+      await db.query(
+        `
+        INSERT INTO items
+        (name, age, course, email, grades)
+        VALUES (?, ?, ?, ?, ?)
+        `,
+        [user.name, user.age, user.course, user.email, user.grades],
+      );
     }
 
     console.log('Seed completed');
   } catch (err) {
-    console.error('Seed error:', err);
+    console.error(err);
+  } finally {
+    await db.end();
   }
 }
 

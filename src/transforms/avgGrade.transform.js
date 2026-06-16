@@ -6,10 +6,9 @@ export class AvgGradeTransform extends Transform {
   }
 
   _transform(chunk, encoding, callback) {
-    const avg =
-      Array.isArray(chunk.grades)
-        ? chunk.grades.reduce((a, b) => a + b, 0) / chunk.grades.length
-        : 0;
+    const avg = Array.isArray(chunk.grades)
+      ? chunk.grades.reduce((a, b) => a + b, 0) / chunk.grades.length
+      : 0;
 
     const { grades, ...rest } = chunk;
 

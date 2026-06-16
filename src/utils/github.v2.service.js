@@ -13,13 +13,17 @@ async function fetchJSON(url) {
 }
 
 async function getContributors(repo) {
-  const data = await fetchJSON(`${GITHUB}/repos/${repo}/contributors?per_page=100`);
+  const data = await fetchJSON(
+    `${GITHUB}/repos/${repo}/contributors?per_page=100`,
+  );
   return Array.isArray(data) ? data.length : 0;
 }
 
 async function getUserRepos(username) {
-  const data = await fetchJSON(`${GITHUB}/users/${username}/repos?per_page=100`);
-  return Array.isArray(data) ? data.map(r => r.full_name) : [];
+  const data = await fetchJSON(
+    `${GITHUB}/users/${username}/repos?per_page=100`,
+  );
+  return Array.isArray(data) ? data.map((r) => r.full_name) : [];
 }
 
 export async function getTopSharedRepos(repo) {
@@ -43,8 +47,8 @@ export async function getTopSharedRepos(repo) {
   }
 
   return results
-    .filter(r =>
-      r.contributors > 20 // <-- тут можна міняти 100 / 300
+    .filter(
+      (r) => r.contributors > 20, // <-- тут можна міняти 100 / 300
     )
     .sort((a, b) => b.contributors - a.contributors)
     .slice(0, 5);

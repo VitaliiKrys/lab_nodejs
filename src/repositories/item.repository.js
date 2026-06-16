@@ -25,74 +25,72 @@ async function atomicWrite(id, data) {
 }
 
 //  FIND ALL
-export async function findAll() {
-  await fs.mkdir(DIR, { recursive: true });
-
-  const files = await fs.readdir(DIR);
-
-  const items = await Promise.all(
-    files
-      .filter((f) => f.endsWith('.json') && !f.endsWith('.tmp.json'))
-      .map(async (file) => {
-        const data = await fs.readFile(path.join(DIR, file), 'utf-8');
-        return JSON.parse(data);
-      }),
+export async function findAll(app) {
+  const [rows] = await app.db.query(
+    "SELECT * FROM items ORDER BY id DESC"
   );
 
-  return items;
+  return rows;
 }
 
-//  FIND BY ID
-export async function findById(id) {
-  try {
-    const data = await fs.readFile(getPath(id), 'utf-8');
-    return JSON.parse(data);
-  } catch {
+export async function findById(app, id) {
+  const [rows] = await app.db.query(
+    "SELECT * FROM items WHERE id = ?",
+    [id]
+  );
+
+  return rows[0] || null;
+}
+
+export async function create(app, payload) {
+  const [result] = await app.db.query(
+    `INSERT INTO items (name, age, course, email, image)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      payload.name,
+      payload.age,
+      payload.course,
+      payload.email,
+      payload.image || null,
+    ]
+  );
+
+  return {
+    id: result.insertId, // AUTO_INCREMENT
+    ...payload,
+  };
+}
+
+export async function update(app, id, changes) {
+  const [result] = await app.db.query(
+    `UPDATE items
+     SET name = ?, age = ?, course = ?, email = ?, image = ?
+     WHERE id = ?`,
+    [
+      changes.name,
+      changes.age,
+      changes.course,
+      changes.email,
+      changes.image || null,
+      id,
+    ]
+  );
+
+  if (result.affectedRows === 0) {
     return null;
   }
-}
 
-//  CREATE
-export async function create(payload) {
-  const id = Date.now();
-
-  const newItem = {
-    ...itemModel,
-    ...payload,
+  return {
     id,
-  };
-
-  await atomicWrite(id, newItem);
-
-  return newItem;
-}
-
-//  UPDATE
-export async function update(id, changes) {
-  const existing = await findById(id);
-
-  if (!existing) {
-    throw new Error('NOT_FOUND');
-  }
-
-  const updated = {
-    ...itemModel,
-    ...existing,
     ...changes,
-    id: Number(id),
   };
-
-  await atomicWrite(id, updated);
-
-  return updated;
 }
 
-//  REMOVE
-export async function remove(id) {
-  try {
-    await fs.unlink(getPath(id));
-    return true;
-  } catch {
-    return false;
-  }
+export async function remove(app, id) {
+  const [result] = await app.db.query(
+    "DELETE FROM items WHERE id = ?",
+    [id]
+  );
+
+  return result.affectedRows > 0;
 }
