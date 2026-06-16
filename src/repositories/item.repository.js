@@ -1,96 +1,47 @@
-import fs from 'fs/promises';
-import path from 'path';
-import { itemModel } from '../models/item.model.js';
+import { eq } from 'drizzle-orm';
+import { items } from '../db/schema.js';
 
-const DIR = path.join('data', 'items');
-
-function getPath(id, tmp = false) {
-  return path.join(DIR, `${id}${tmp ? '.tmp' : ''}.json`);
-}
-
-//  ATOMIC WRITE
-async function atomicWrite(id, data) {
-  const tmpPath = getPath(id, true);
-  const finalPath = getPath(id);
-
-  try {
-    await fs.writeFile(tmpPath, JSON.stringify(data, null, 2));
-    await fs.rename(tmpPath, finalPath);
-  } catch (err) {
-    try {
-      await fs.unlink(tmpPath);
-    } catch {}
-    throw err;
-  }
-}
-
-//  FIND ALL
+// GET ALL
 export async function findAll(app) {
-  const [rows] = await app.db.query(
-    "SELECT * FROM items ORDER BY id DESC"
-  );
-
-  return rows;
+  return await app.db.select().from(items);
 }
 
+// GET BY ID
 export async function findById(app, id) {
-  const [rows] = await app.db.query(
-    "SELECT * FROM items WHERE id = ?",
-    [id]
-  );
+  const result = await app.db
+    .select()
+    .from(items)
+    .where(eq(items.id, Number(id)));
 
-  return rows[0] || null;
+  return result[0] || null;
 }
 
+// CREATE
 export async function create(app, payload) {
-  const [result] = await app.db.query(
-    `INSERT INTO items (name, age, course, email, image)
-     VALUES (?, ?, ?, ?, ?)`,
-    [
-      payload.name,
-      payload.age,
-      payload.course,
-      payload.email,
-      payload.image || null,
-    ]
-  );
+  const result = await app.db.insert(items).values(payload);
 
   return {
-    id: result.insertId, // AUTO_INCREMENT
+    id: result[0]?.insertId ?? null,
     ...payload,
   };
 }
 
-export async function update(app, id, changes) {
-  const [result] = await app.db.query(
-    `UPDATE items
-     SET name = ?, age = ?, course = ?, email = ?, image = ?
-     WHERE id = ?`,
-    [
-      changes.name,
-      changes.age,
-      changes.course,
-      changes.email,
-      changes.image || null,
-      id,
-    ]
-  );
-
-  if (result.affectedRows === 0) {
-    return null;
-  }
+// UPDATE
+export async function update(app, id, payload) {
+  const result = await app.db
+    .update(items)
+    .set(payload)
+    .where(eq(items.id, Number(id)));
 
   return {
-    id,
-    ...changes,
+    id: Number(id),
+    ...payload,
   };
 }
 
+// DELETE
 export async function remove(app, id) {
-  const [result] = await app.db.query(
-    "DELETE FROM items WHERE id = ?",
-    [id]
-  );
+  const result = await app.db.delete(items).where(eq(items.id, Number(id)));
 
-  return result.affectedRows > 0;
+  return result[0]?.affectedRows > 0;
 }

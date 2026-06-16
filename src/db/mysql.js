@@ -1,5 +1,5 @@
-import fp from "fastify-plugin";
-import mysql from "mysql2/promise";
+import fp from 'fastify-plugin';
+import mysql from 'mysql2/promise';
 
 export default fp(async (app) => {
   try {
@@ -15,13 +15,13 @@ export default fp(async (app) => {
     });
 
     // тест підключення
-    await pool.query("SELECT 1");
+    await pool.query('SELECT 1');
 
     // реєстрація в fastify
-    app.decorate("db", pool);
+    app.decorate('db', pool);
 
     // закриття пулу
-    app.addHook("onClose", async (instance, done) => {
+    app.addHook('onClose', async (instance, done) => {
       try {
         await pool.end();
         done();
@@ -30,9 +30,9 @@ export default fp(async (app) => {
       }
     });
 
-    app.log.info("MySQL connected");
+    app.log.info('MySQL connected');
   } catch (err) {
-    app.log.error("MySQL connection failed:", err);
+    app.log.error('MySQL connection failed:', err);
     process.exit(1);
   }
 });

@@ -19,13 +19,13 @@ import { AvgGradeTransform } from '../transforms/avgGrade.transform.js';
 import fs from 'fs/promises';
 import path from 'path';
 
-// utils
+// UTILS
 export function buildFileUrl(req, filePath) {
   if (!filePath) return null;
   return `${req.protocol}://${req.headers.host}${filePath}`;
 }
 
-// STREAM (OK)
+// STREAM
 export async function streamItems(req, reply) {
   const items = await findAll(req.server);
 
@@ -99,9 +99,10 @@ export async function updateUser(req, reply) {
 export async function deleteUser(req, reply) {
   const { id } = req.params;
 
-  const ok = await remove(req.server, id);
+  const result = await remove(req.server, id);
 
-  if (!ok) {
+  // Drizzle safety check
+  if (!result || result.affectedRows === 0) {
     return reply.code(404).send({ message: replyErrors.NOT_FOUND });
   }
 
@@ -243,8 +244,7 @@ export async function uploadImage(req, reply) {
 
   await fs.mkdir(dir, { recursive: true });
 
-  const fileName =
-    file.mimetype === 'image/png' ? 'image.png' : 'image.jpg';
+  const fileName = file.mimetype === 'image/png' ? 'image.png' : 'image.jpg';
 
   const filePath = path.join(dir, fileName);
 
@@ -253,7 +253,6 @@ export async function uploadImage(req, reply) {
   const relativePath = `/uploads/${id}/${fileName}`;
 
   const updated = await update(req.server, id, {
-    ...item,
     image: relativePath,
   });
 

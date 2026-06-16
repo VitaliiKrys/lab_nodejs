@@ -1,7 +1,7 @@
 export default [
   {
     files: ['**/*.js'],
-    ignores: ['node_modules/'],
+    ignores: ['node_modules/', 'drizzle.config.js'],
 
     languageOptions: {
       ecmaVersion: 'latest',
@@ -11,6 +11,7 @@ export default [
     rules: {
       'no-unused-vars': 'warn',
       'no-console': 'off',
+
       'no-restricted-syntax': [
         'error',
         {
