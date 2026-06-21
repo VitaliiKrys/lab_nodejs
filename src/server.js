@@ -21,7 +21,6 @@ import wsRoutes from './routes/ws.routes.js';
 import { envSchema } from './schemas/env.schema.js';
 import { replyErrors } from './constants/messages.js';
 
-// APP
 const app = fastify({
   logger: {
     level: 'info',
@@ -43,10 +42,13 @@ await app.register(envPlugin, {
 
 const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
 
-// DRIZZLE PLUGIN (ВАЖЛИВО)
-// якщо в тебе файл db/drizzle.js
+// DRIZZLE
 import drizzlePlugin from './db/drizzle.js';
 await app.register(drizzlePlugin);
+
+// REDIS
+import redisPlugin from './plugins/redis.js';
+await app.register(redisPlugin);
 
 // CORE
 await app.register(websocket);
@@ -59,18 +61,17 @@ await app.register(fastifyStatic, {
   prefix: '/uploads/',
 });
 
-// RATE LIMIT
+// RATE LIMIT (Redis store)
 await app.register(rateLimit, {
   max: 100,
   timeWindow: '1 minute',
+  redis: app.redis,
 });
 
 // CORS
 await app.register(cors, {
   origin:
-    NODE_ENV === 'development'
-      ? true
-      : ['https://your-production-domain.com'],
+    NODE_ENV === 'development' ? true : ['https://your-production-domain.com'],
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
 });
 
@@ -81,7 +82,7 @@ await app.register(helmet);
 await app.register(swagger, {
   swagger: {
     info: {
-      title: 'Lab 8 API',
+      title: 'Lab 9 API',
       version: '1.0.0',
     },
   },
@@ -119,6 +120,7 @@ app.register(itemRoutes, { prefix: '/api/v1' });
 app.register(itemV2Routes, { prefix: '/api/v2' });
 app.register(githubRoutes, { prefix: '/api/v1' });
 app.register(githubV2Routes, { prefix: '/api/v2' });
+
 await app.register(wsRoutes);
 
 // HEALTH
@@ -126,18 +128,14 @@ app.get('/health', async () => {
   return { status: 'ok' };
 });
 
-app.get(
-  '/health/details',
-  { onRequest: authHook },
-  async () => {
-    return {
-      pid: process.pid,
-      nodeVersion: process.version,
-      platform: process.platform,
-      uptime: process.uptime(),
-    };
-  }
-);
+app.get('/health/details', { onRequest: authHook }, async () => {
+  return {
+    pid: process.pid,
+    nodeVersion: process.version,
+    platform: process.platform,
+    uptime: process.uptime(),
+  };
+});
 
 // ERROR HANDLER
 app.setErrorHandler((err, req, reply) => {
@@ -161,7 +159,6 @@ async function gracefulShutdown(signal) {
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
-// START
 const start = async () => {
   try {
     await app.listen({ port: PORT || 3000 });

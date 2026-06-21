@@ -1,7 +1,3 @@
-import fs from 'fs/promises';
-import path from 'path';
-
-const CACHE_FILE = path.join('data/cache/reference.json');
 const BASE_URL = 'http://localhost:3001/courses';
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,32 +24,26 @@ async function fetchWithRetry(url, retries = 3) {
   return null;
 }
 
-export async function getExternalCourse(id) {
-  let cached = null;
+// REDIS VERSION
+export function createCourseService(redis) {
+  return {
+    async getExternalCourse(id) {
+      const key = `course:${id}`;
 
-  try {
-    cached = JSON.parse(await fs.readFile(CACHE_FILE, 'utf-8'));
+      // 1. CHECK CACHE
+      const cached = await redis.get(key);
 
-    if (
-      cached?.timestamp &&
-      Date.now() - cached.timestamp < 120000 &&
-      cached.data !== undefined
-    ) {
-      return cached.data;
-    }
-  } catch {}
+      if (cached) {
+        return JSON.parse(cached);
+      }
 
-  const data = await fetchWithRetry(`${BASE_URL}/${id}`);
+      // 2. FETCH EXTERNAL API
+      const data = await fetchWithRetry(`${BASE_URL}/${id}`);
 
-  await fs.mkdir(path.dirname(CACHE_FILE), { recursive: true });
+      // 3. SAVE TO REDIS (TTL 120s)
+      await redis.set(key, JSON.stringify(data ?? null), 'EX', 120);
 
-  await fs.writeFile(
-    CACHE_FILE,
-    JSON.stringify({
-      timestamp: Date.now(),
-      data: data ?? null,
-    }),
-  );
-
-  return data;
+      return data;
+    },
+  };
 }

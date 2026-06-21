@@ -9,3 +9,12 @@ export const items = mysqlTable('items', {
   email: varchar('email', { length: 255 }).notNull(),
   image: varchar('image', { length: 255 }),
 });
+
+// NEW TABLE
+export const users = mysqlTable('users', {
+  id: int('id').primaryKey().autoincrement(),
+
+  email: varchar('email', { length: 255 }).notNull().unique(),
+
+  password: varchar('password', { length: 255 }).notNull(),
+});

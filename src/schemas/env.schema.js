@@ -10,6 +10,8 @@ export const envSchema = {
     'MYSQL_USER',
     'MYSQL_PASSWORD',
     'MYSQL_DB',
+    'REDIS_HOST',
+    'REDIS_PORT',
   ],
 
   properties: {
@@ -44,6 +46,14 @@ export const envSchema = {
 
     MYSQL_DB: {
       type: 'string',
+    },
+
+    REDIS_HOST: {
+      type: 'string',
+    },
+
+    REDIS_PORT: {
+      type: 'integer',
     },
   },
 };

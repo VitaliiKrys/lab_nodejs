@@ -3,7 +3,8 @@ import 'dotenv/config';
 export default {
   schema: './src/db/schema.js',
   out: './drizzle',
-  dialect: 'mysql2',
+  dialect: 'mysql', // 👈 FIX
+
   dbCredentials: {
     host: process.env.MYSQL_HOST,
     port: Number(process.env.MYSQL_PORT),
