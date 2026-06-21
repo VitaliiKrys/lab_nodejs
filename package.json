@@ -31,12 +31,16 @@
     "#schemas/*": "./src/schemas/*.js",
     "#routes/*": "./src/routes/*.js",
     "#repositories/*": "./src/repositories/*.js",
-    "#constants/*": "./src/constants/*.js"
+    "#constants/*": "./src/constants/*.js",
+    "#hooks/*": "./src/hooks/*.js",
+    "#services/*": "./src/services/*.js"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.2.0",
     "@fastify/env": "^5.0.3",
     "@fastify/helmet": "^13.0.2",
+    "@fastify/jwt": "^10.1.0",
     "@fastify/multipart": "^9.4.0",
     "@fastify/rate-limit": "^10.3.0",
     "@fastify/redis": "^8.0.0",
@@ -45,6 +49,7 @@
     "@fastify/swagger": "^9.7.0",
     "@fastify/swagger-ui": "^5.2.6",
     "@fastify/websocket": "^11.2.0",
+    "argon2": "^0.44.0",
     "csv-parse": "^6.2.1",
     "csv-stringify": "^6.7.0",
     "dotenv": "^17.3.1",

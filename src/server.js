@@ -9,6 +9,8 @@ import rateLimit from '@fastify/rate-limit';
 import sensible from '@fastify/sensible';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import jwt from '@fastify/jwt';
+import cookie from '@fastify/cookie';
 
 import path from 'path';
 
@@ -17,6 +19,7 @@ import itemV2Routes from './routes/api/v2/item.v2.routes.js';
 import githubRoutes from './routes/api/v1/github.routes.js';
 import githubV2Routes from './routes/api/v2/github.v2.routes.js';
 import wsRoutes from './routes/ws.routes.js';
+import authRoutes from './routes/auth.routes.js';
 
 import { envSchema } from './schemas/env.schema.js';
 import { replyErrors } from './constants/messages.js';
@@ -40,15 +43,37 @@ await app.register(envPlugin, {
   dotenv: true,
 });
 
-const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
+const { NODE_ENV, ADMIN_API_KEY, PORT, JWT_SECRET } = app.config;
 
-// DRIZZLE
+// DB
 import drizzlePlugin from './db/drizzle.js';
 await app.register(drizzlePlugin);
 
 // REDIS
 import redisPlugin from './plugins/redis.js';
 await app.register(redisPlugin);
+
+/* =========================
+   COOKIE PLUGIN (FIX HERE)
+========================= */
+await app.register(cookie, {
+  secret: JWT_SECRET, // optional (signed cookies)
+});
+
+/* =========================
+   JWT
+========================= */
+await app.register(jwt, {
+  secret: JWT_SECRET,
+
+  trusted: async (req, decoded) => {
+    const jti = decoded.jti;
+    if (!jti) return true;
+
+    const blocked = await app.redis.get(`blacklist:${jti}`);
+    return !blocked;
+  },
+});
 
 // CORE
 await app.register(websocket);
@@ -61,7 +86,7 @@ await app.register(fastifyStatic, {
   prefix: '/uploads/',
 });
 
-// RATE LIMIT (Redis store)
+// RATE LIMIT
 await app.register(rateLimit, {
   max: 100,
   timeWindow: '1 minute',
@@ -85,6 +110,14 @@ await app.register(swagger, {
       title: 'Lab 9 API',
       version: '1.0.0',
     },
+    securityDefinitions: {
+      BearerAuth: {
+        type: 'apiKey',
+        name: 'Authorization',
+        in: 'header',
+        description: 'Bearer <access_token>',
+      },
+    },
   },
 });
 
@@ -92,7 +125,7 @@ await app.register(swaggerUi, {
   routePrefix: '/docs',
 });
 
-// AUTH
+// AUTH HOOK
 function authHook(req, reply, done) {
   const apiKey = req.headers['x-api-key'];
 
@@ -116,6 +149,8 @@ app.addHook('onResponse', (req, reply, done) => {
 });
 
 // ROUTES
+app.register(authRoutes, { prefix: '/api/v1' });
+
 app.register(itemRoutes, { prefix: '/api/v1' });
 app.register(itemV2Routes, { prefix: '/api/v2' });
 app.register(githubRoutes, { prefix: '/api/v1' });
@@ -159,6 +194,7 @@ async function gracefulShutdown(signal) {
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
+// START
 const start = async () => {
   try {
     await app.listen({ port: PORT || 3000 });
