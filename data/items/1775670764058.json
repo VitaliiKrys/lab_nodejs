@@ -5,5 +5,6 @@
   "course": 2,
   "grades": [],
   "email": "test@test.com",
-  "image": "/uploads/1775670764058/image.jpg"
+  "image": "/uploads/1775670764058/image.jpg",
+  "avatar": null
 }

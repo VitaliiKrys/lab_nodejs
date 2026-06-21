@@ -9,18 +9,26 @@ import rateLimit from '@fastify/rate-limit';
 import sensible from '@fastify/sensible';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-
 import path from 'path';
 
+// COOKIE + SESSION
+import cookie from '@fastify/cookie';
+import session from '@fastify/session';
+import RedisStore from 'fastify-session-redis-store';
+
+// ROUTES
 import itemRoutes from './routes/api/v1/item.v1.routes.js';
 import itemV2Routes from './routes/api/v2/item.v2.routes.js';
 import githubRoutes from './routes/api/v1/github.routes.js';
 import githubV2Routes from './routes/api/v2/github.v2.routes.js';
 import wsRoutes from './routes/ws.routes.js';
+import authRoutes from './routes/auth.routes.js';
 
+// ENV
 import { envSchema } from './schemas/env.schema.js';
 import { replyErrors } from './constants/messages.js';
 
+// APP
 const app = fastify({
   logger: {
     level: 'info',
@@ -40,13 +48,12 @@ await app.register(envPlugin, {
   dotenv: true,
 });
 
-const { NODE_ENV, ADMIN_API_KEY, PORT } = app.config;
+const { NODE_ENV, ADMIN_API_KEY, PORT, SESSION_SECRET } = app.config;
 
-// DRIZZLE
+// DATABASE / REDIS
 import drizzlePlugin from './db/drizzle.js';
 await app.register(drizzlePlugin);
 
-// REDIS
 import redisPlugin from './plugins/redis.js';
 await app.register(redisPlugin);
 
@@ -55,13 +62,29 @@ await app.register(websocket);
 await app.register(multipart);
 await app.register(sensible);
 
+// COOKIE + SESSION (ВАЖЛИВО)
+await app.register(cookie);
+
+await app.register(session, {
+  secret: SESSION_SECRET,
+  cookie: {
+    httpOnly: true,
+    secure: false,
+    maxAge: 24 * 60 * 60 * 1000,
+  },
+  store: new RedisStore({
+    client: app.redis,
+    ttl: 60 * 60 * 24,
+  }),
+});
+
 // STATIC
 await app.register(fastifyStatic, {
   root: path.join(process.cwd(), 'uploads'),
   prefix: '/uploads/',
 });
 
-// RATE LIMIT (Redis store)
+// RATE LIMIT (Redis)
 await app.register(rateLimit, {
   max: 100,
   timeWindow: '1 minute',
@@ -75,7 +98,7 @@ await app.register(cors, {
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
 });
 
-// HELMET
+// SECURITY
 await app.register(helmet);
 
 // SWAGGER
@@ -92,7 +115,7 @@ await app.register(swaggerUi, {
   routePrefix: '/docs',
 });
 
-// AUTH
+// AUTH HOOK (API KEY)
 function authHook(req, reply, done) {
   const apiKey = req.headers['x-api-key'];
 
@@ -115,11 +138,12 @@ app.addHook('onResponse', (req, reply, done) => {
   done();
 });
 
-// ROUTES
+// ROUTES (ВАЖЛИВО: ПОРЯДОК НЕ ЛАМАТИ)
 app.register(itemRoutes, { prefix: '/api/v1' });
 app.register(itemV2Routes, { prefix: '/api/v2' });
 app.register(githubRoutes, { prefix: '/api/v1' });
 app.register(githubV2Routes, { prefix: '/api/v2' });
+app.register(authRoutes, { prefix: '/api/v1' });
 
 await app.register(wsRoutes);
 
@@ -159,6 +183,7 @@ async function gracefulShutdown(signal) {
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
+// START
 const start = async () => {
   try {
     await app.listen({ port: PORT || 3000 });

@@ -8,6 +8,13 @@
       "when": 1782055024841,
       "tag": "0000_cool_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1782068695102,
+      "tag": "0001_milky_maginty",
+      "breakpoints": true
     }
   ]
 }

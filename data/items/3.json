@@ -1,6 +1,10 @@
 {
   "id": 3,
   "name": "Petro",
+  "age": 0,
+  "course": 2,
   "grades": [3, 4, 3],
-  "course": 2
+  "email": "",
+  "image": null,
+  "avatar": null
 }
