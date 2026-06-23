@@ -19,7 +19,7 @@ export const envSchema = {
   properties: {
     NODE_ENV: {
       type: 'string',
-      enum: ['development', 'production'],
+      enum: ['development', 'production', 'test'],
     },
 
     PORT: {
@@ -56,6 +56,11 @@ export const envSchema = {
 
     REDIS_PORT: {
       type: 'integer',
+    },
+
+    REDIS_DB: {
+      type: 'integer',
+      default: 0,
     },
 
     SESSION_SECRET: {

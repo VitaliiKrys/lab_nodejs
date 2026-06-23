@@ -29,4 +29,11 @@ export default [
       'no-restricted-syntax': 'off',
     },
   },
+
+  {
+    files: ['tests/**/*.js'],
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
 ];
